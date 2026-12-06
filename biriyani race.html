@@ -1,0 +1,1852 @@
+```html
+<!DOCTYPE html>
+<html lang="bn">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>বিরিয়ানি দৌড় - অনলাইন মাল্টিপ্লেয়ার</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Hind+Siliguri:wght@400;600;700&display=swap" rel="stylesheet">
+    <style>
+        body {
+            font-family: 'Hind Siliguri', sans-serif;
+            touch-action: manipulation;
+            user-select: none;
+            -webkit-user-select: none;
+            overflow-x: hidden;
+            background: linear-gradient(135deg, #FF9A8B 0%, #FF6A88 55%, #FF99AC 100%);
+        }
+        .character-card {
+            transition: all 0.25s cubic-bezier(0.34, 1.56, 0.64, 1);
+        }
+        .character-card:hover:not(.taken-by-other) {
+            transform: translateY(-4px) scale(1.02);
+        }
+        .character-card.selected {
+            border-color: #F59E0B;
+            background-color: #FEF3C7;
+            box-shadow: 0 12px 25px -5px rgba(245, 158, 11, 0.55);
+            transform: scale(1.03);
+        }
+        .character-card.taken-by-other {
+            opacity: 0.72;
+            background-color: #f1f5f9;
+            border-color: #94a3b8;
+            cursor: not-allowed;
+        }
+        .game-btn {
+            transition: transform 0.08s ease, box-shadow 0.08s ease;
+        }
+        .game-btn:active:not(:disabled) {
+            transform: scale(0.94) translateY(2px);
+        }
+        @keyframes float {
+            0%, 100% { transform: translateY(0px); }
+            50% { transform: translateY(-8px); }
+        }
+        .animate-float {
+            animation: float 2.2s ease-in-out infinite;
+        }
+        canvas {
+            display: block;
+            width: 100%;
+            height: 100%;
+        }
+    </style>
+</head>
+<body class="min-h-screen flex flex-col items-center justify-center p-2 sm:p-4 text-gray-800">
+
+    <!-- গোপন ইমেজ সোর্স যেখান থেকে ৩ বন্ধুর মুখ ক্রপ করা হবে -->
+    <img id="sourcePhoto" src="1000134640.jpg" alt="Friends" class="hidden">
+
+    <!-- কাস্টম নোটিফিকেশন টোস্ট (alert এর বদলে) -->
+    <div id="toastBox" class="fixed top-4 left-1/2 -translate-x-1/2 z-50 hidden bg-gray-900/95 text-white px-5 py-2.5 rounded-full shadow-2xl border-2 border-amber-400 text-sm sm:text-base font-bold transition-all">
+        বার্তা
+    </div>
+
+    <!-- ১. হোম স্ক্রিন: মোড সিলেকশন (অনলাইন ৩ ফোন vs সোলো AI) -->
+    <div id="homeScreen" class="w-full max-w-2xl bg-white/95 backdrop-blur-md rounded-3xl shadow-2xl p-5 sm:p-8 border-4 border-amber-400 text-center">
+        <div class="inline-block bg-amber-100 text-amber-800 px-4 py-1 rounded-full text-xs sm:text-sm font-bold mb-2 shadow-sm">
+            🍛 রুমমেট স্পেশাল কাচ্চি চ্যালেঞ্জ 🍗
+        </div>
+        <h1 class="text-3xl sm:text-5xl font-bold text-transparent bg-clip-text bg-gradient-to-r from-red-600 via-amber-600 to-orange-600 mb-2">
+            বিরিয়ানি দৌড়
+        </h1>
+        <p class="text-gray-600 text-sm sm:text-lg font-semibold mb-6">
+            তিন বন্ধু যার যার নিজের ফোন থেকে দৌড়াও, যে আগে পৌঁছাবে পুরো কাচ্চি তার! 😋
+        </p>
+
+        <!-- অনলাইন মাল্টিপ্লেয়ার কার্ড -->
+        <div class="bg-gradient-to-br from-amber-50 to-orange-100 border-2 border-amber-300 rounded-2xl p-4 sm:p-5 mb-4 shadow-sm">
+            <div class="flex items-center justify-center gap-2 text-lg sm:text-xl font-bold text-amber-900 mb-1">
+                <span>📱📱📱</span>
+                <span>অনলাইন মাল্টিপ্লেয়ার (৩ বন্ধু ৩ ফোনে)</span>
+            </div>
+            <p class="text-xs sm:text-sm text-gray-600 mb-4">
+                যেকোনো একজন রুম তৈরি করে ৪ সংখ্যার কোড বাকি দুজনকে দিন!
+            </p>
+
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <button id="createRoomBtn" onclick="createMultiplayerRoom()" class="game-btn bg-gradient-to-r from-red-600 to-amber-600 hover:from-red-700 hover:to-amber-700 text-white font-bold py-3 px-4 rounded-xl shadow-md border-b-4 border-red-800 cursor-pointer text-base sm:text-lg">
+                    ➕ নতুন রুম তৈরি করুন
+                </button>
+
+                <div class="flex gap-2">
+                    <input type="text" id="joinCodeInput" maxlength="4" inputmode="numeric" placeholder="৪ সংখ্যার কোড" class="w-full text-center font-mono font-bold text-lg bg-white border-2 border-amber-400 rounded-xl px-2 py-2 focus:outline-none focus:border-red-500">
+                    <button id="joinRoomBtn" onclick="joinMultiplayerRoom()" class="game-btn bg-emerald-600 hover:bg-emerald-700 text-white font-bold px-4 py-2 rounded-xl shadow-md border-b-4 border-emerald-800 shrink-0 cursor-pointer">
+                        জয়েন
+                    </button>
+                </div>
+            </div>
+            <p id="onlineStatusMsg" class="text-xs text-amber-800 mt-2.5 font-semibold">
+                🔄 সার্ভারের সাথে যুক্ত হচ্ছে...
+            </p>
+        </div>
+
+        <!-- সোলো প্র্যাকটিস মোড -->
+        <div class="bg-slate-50 border-2 border-slate-200 rounded-2xl p-4">
+            <div class="flex flex-col sm:flex-row items-center justify-between gap-3">
+                <div class="text-left">
+                    <h3 class="font-bold text-gray-800 text-base sm:text-lg">🤖 সোলো প্র্যাকটিস (একা vs AI)</h3>
+                    <p class="text-xs text-gray-500">বন্ধুরা ব্যস্ত থাকলে একা কম্পিউটারের সাথে প্র্যাকটিস করুন।</p>
+                </div>
+                <button onclick="openSoloSelection()" class="game-btn w-full sm:w-auto bg-sky-600 hover:bg-sky-700 text-white font-bold py-2.5 px-6 rounded-xl shadow border-b-4 border-sky-800 cursor-pointer shrink-0">
+                    একা খেলুন 🏃
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- ২. লবি ও ক্যারেক্টার সিলেকশন স্ক্রিন (অনলাইন লবি ও সোলো সিলেকশন উভয়ের জন্য) -->
+    <div id="selectionScreen" class="hidden w-full max-w-4xl bg-white/95 backdrop-blur-md rounded-3xl shadow-2xl p-4 sm:p-7 border-4 border-amber-400">
+        <!-- টপ বার: ব্যাক বাটন ও রুম কোড বক্স (অনলাইন হলে দেখাবে) -->
+        <div class="flex flex-wrap items-center justify-between gap-2 mb-4">
+            <button onclick="leaveToHome()" class="game-btn bg-gray-200 hover:bg-gray-300 text-gray-800 text-xs sm:text-sm font-bold px-3.5 py-2 rounded-xl border-b-2 border-gray-400 cursor-pointer">
+                ← ফিরে যান
+            </button>
+
+            <!-- অনলাইন রুম কোড ব্যানার -->
+            <div id="roomCodeBanner" class="hidden flex items-center gap-2 bg-amber-100 border-2 border-amber-400 px-3.5 py-1.5 rounded-2xl shadow-sm">
+                <span class="text-xs sm:text-sm font-bold text-amber-900">রুম কোড:</span>
+                <span id="displayRoomCode" class="font-mono text-xl sm:text-2xl font-extrabold text-red-600 tracking-widest">0000</span>
+                <button onclick="copyRoomCode()" class="game-btn bg-amber-500 hover:bg-amber-600 text-white text-xs font-bold px-2.5 py-1 rounded-lg shadow cursor-pointer">
+                    📋 কোড কপি করুন
+                </button>
+            </div>
+
+            <!-- কানেক্টেড প্লেয়ার কাউন্টার -->
+            <div id="playerCountBadge" class="hidden bg-emerald-100 text-emerald-900 border border-emerald-300 px-3 py-1.5 rounded-xl text-xs sm:text-sm font-bold">
+                👥 প্লেয়ার প্রস্তুত: <span id="readyCountText">1/3</span>
+            </div>
+        </div>
+
+        <div class="text-center mb-4">
+            <h2 id="lobbyTitle" class="text-2xl sm:text-4xl font-bold text-transparent bg-clip-text bg-gradient-to-r from-red-600 via-amber-600 to-orange-600">
+                নিজের ক্যারেক্টার সিলেক্ট করো!
+            </h2>
+            <p id="lobbySubtitle" class="text-gray-600 text-xs sm:text-base mt-1 font-semibold">
+                যেকোনো একটি ক্যারেক্টার বেছে নিয়ে নিজের নাম লিখুন
+            </p>
+        </div>
+
+        <!-- ৩ বন্ধুর কার্ড গ্রিড -->
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 sm:gap-5 mb-5" id="cardsContainer">
+            <!-- কার্ড ০: সবুজ শার্ট -->
+            <div onclick="selectCharacter(0)" id="card-0" class="character-card cursor-pointer bg-slate-50 rounded-2xl p-3.5 border-4 border-gray-200 flex flex-col items-center text-center relative">
+                <span id="badge-0" class="hidden absolute -top-3 right-3 bg-amber-500 text-white text-xs font-bold px-3 py-1 rounded-full shadow">নির্বাচিত ✓</span>
+                <div class="w-20 h-20 sm:w-24 sm:h-24 rounded-full overflow-hidden border-4 border-emerald-700 shadow-lg bg-emerald-100 mb-2 flex items-center justify-center">
+                    <canvas id="preview-0" width="120" height="120"></canvas>
+                </div>
+                <span class="text-xs font-bold text-emerald-800 bg-emerald-100 px-2.5 py-0.5 rounded-full mb-1">বন্ধু ১ (সবুজ শার্ট)</span>
+                <input type="text" id="name-0" value="বন্ধু ১" onchange="updatePlayerName(0, this.value)" onclick="event.stopPropagation()" class="w-full text-center font-bold text-base sm:text-lg bg-white border border-gray-300 rounded-xl px-2 py-1 mt-1 focus:outline-none focus:border-amber-500" placeholder="নাম লিখুন">
+                <p id="status-0" class="text-xs text-gray-500 mt-1.5 font-semibold">খালি আছে (ক্লিক করে নিন)</p>
+            </div>
+
+            <!-- কার্ড ১: নীল পোলো -->
+            <div onclick="selectCharacter(1)" id="card-1" class="character-card cursor-pointer bg-slate-50 rounded-2xl p-3.5 border-4 border-gray-200 flex flex-col items-center text-center relative">
+                <span id="badge-1" class="hidden absolute -top-3 right-3 bg-amber-500 text-white text-xs font-bold px-3 py-1 rounded-full shadow">নির্বাচিত ✓</span>
+                <div class="w-20 h-20 sm:w-24 sm:h-24 rounded-full overflow-hidden border-4 border-sky-600 shadow-lg bg-sky-100 mb-2 flex items-center justify-center">
+                    <canvas id="preview-1" width="120" height="120"></canvas>
+                </div>
+                <span class="text-xs font-bold text-sky-800 bg-sky-100 px-2.5 py-0.5 rounded-full mb-1">বন্ধু ২ (নীল পোলো)</span>
+                <input type="text" id="name-1" value="বন্ধু ২" onchange="updatePlayerName(1, this.value)" onclick="event.stopPropagation()" class="w-full text-center font-bold text-base sm:text-lg bg-white border border-gray-300 rounded-xl px-2 py-1 mt-1 focus:outline-none focus:border-amber-500" placeholder="নাম লিখুন">
+                <p id="status-1" class="text-xs text-gray-500 mt-1.5 font-semibold">খালি আছে (ক্লিক করে নিন)</p>
+            </div>
+
+            <!-- কার্ড ২: বেগুনি পোলো -->
+            <div onclick="selectCharacter(2)" id="card-2" class="character-card cursor-pointer bg-slate-50 rounded-2xl p-3.5 border-4 border-gray-200 flex flex-col items-center text-center relative">
+                <span id="badge-2" class="hidden absolute -top-3 right-3 bg-amber-500 text-white text-xs font-bold px-3 py-1 rounded-full shadow">নির্বাচিত ✓</span>
+                <div class="w-20 h-20 sm:w-24 sm:h-24 rounded-full overflow-hidden border-4 border-purple-600 shadow-lg bg-purple-100 mb-2 flex items-center justify-center">
+                    <canvas id="preview-2" width="120" height="120"></canvas>
+                </div>
+                <span class="text-xs font-bold text-purple-800 bg-purple-100 px-2.5 py-0.5 rounded-full mb-1">বন্ধু ৩ (বেগুনি পোলো)</span>
+                <input type="text" id="name-2" value="বন্ধু ৩" onchange="updatePlayerName(2, this.value)" onclick="event.stopPropagation()" class="w-full text-center font-bold text-base sm:text-lg bg-white border border-gray-300 rounded-xl px-2 py-1 mt-1 focus:outline-none focus:border-amber-500" placeholder="নাম লিখুন">
+                <p id="status-2" class="text-xs text-gray-500 mt-1.5 font-semibold">খালি আছে (ক্লিক করে নিন)</p>
+            </div>
+        </div>
+
+        <!-- খেলার নিয়মাবলি -->
+        <div class="bg-amber-50 border-2 border-amber-200 rounded-2xl p-3 mb-4 text-xs sm:text-sm flex flex-col sm:flex-row items-center justify-between gap-2">
+            <div class="flex items-center gap-2">
+                <span class="text-xl">🏃</span>
+                <span><strong>অটো দৌড় (২৫০০ মিটার):</strong> সবাই নিজে থেকেই দৌড়াবে!</span>
+            </div>
+            <div class="flex items-center gap-2">
+                <span class="text-xl">😈</span>
+                <span><strong>বাঁচুন ও ফাঁদ মারুন:</strong> <b>লাফ দিন</b> চেপে বাধা টপকান আর বন্ধুদের ফোনে কলার খোসা, কুকুর ও আন্টি পাঠান!</span>
+            </div>
+        </div>
+
+        <!-- খেলা শুরু বাটন (হোস্টের জন্য সক্রিয়, গেস্টদের জন্য অপেক্ষা বার্তা) -->
+        <div class="text-center">
+            <button id="startRaceBtn" onclick="hostStartRace()" class="game-btn bg-gradient-to-r from-red-600 to-amber-500 hover:from-red-700 hover:to-amber-600 disabled:opacity-50 text-white text-lg sm:text-2xl font-bold py-3.5 px-10 rounded-full shadow-xl border-b-4 border-red-800 cursor-pointer">
+                খেলা শুরু করুন! 🍛
+            </button>
+            <p id="guestWaitMsg" class="hidden text-amber-800 font-bold text-sm sm:text-base bg-amber-100 py-2.5 px-5 rounded-full inline-block border border-amber-300 animate-pulse">
+                ⏳ রুম হোস্ট খেলা শুরু করার জন্য অপেক্ষা করা হচ্ছে...
+            </p>
+        </div>
+    </div>
+
+    <!-- ৩. মেইন গেম স্ক্রিন -->
+    <div id="gameScreen" class="hidden w-full max-w-5xl flex flex-col items-center">
+        <!-- টপ বার: লাইভ ধারাভাষ্য ও সাউন্ড -->
+        <div class="w-full bg-white/95 backdrop-blur rounded-2xl shadow-lg p-2 sm:p-3 mb-2 flex items-center justify-between border-2 border-amber-400">
+            <div class="flex items-center gap-2 overflow-hidden">
+                <span class="bg-red-600 text-white text-xs font-bold px-2.5 py-1 rounded-lg shrink-0 animate-pulse">লাইভ</span>
+                <p id="commentaryText" class="text-xs sm:text-base font-bold text-gray-800 truncate">
+                    কাচ্চি বিরিয়ানির ঘ্রাণ বাতাসে ভাসছে! দৌড়াও!
+                </p>
+            </div>
+            <div class="flex items-center gap-1.5 sm:gap-2 shrink-0 ml-2">
+                <span id="distanceDisplay" class="bg-emerald-100 text-emerald-900 font-mono font-bold px-2 py-1 rounded-lg text-xs sm:text-sm">0 / 2500m</span>
+                <span id="timerDisplay" class="bg-amber-100 text-amber-900 font-mono font-bold px-2 py-1 rounded-lg text-xs sm:text-sm">0.0s</span>
+                <button id="muteBtn" onclick="toggleMute()" class="bg-gray-100 hover:bg-gray-200 p-1.5 rounded-xl text-base shadow-sm border border-gray-300" title="সাউন্ড অন/অফ">
+                    🔊
+                </button>
+            </div>
+        </div>
+
+        <!-- প্রোগ্রেস বার (কে বিরিয়ানির কত কাছে) -->
+        <div class="w-full bg-white/90 rounded-2xl p-1.5 mb-2 shadow border border-amber-300">
+            <div class="relative h-8 bg-amber-100 rounded-full overflow-hidden border border-amber-300 flex items-center px-3">
+                <div class="w-full border-b-2 border-dashed border-amber-400"></div>
+                <span class="absolute right-2 text-2xl" title="কাচ্চি বিরিয়ানি">🍛</span>
+                <canvas id="prog-0" width="28" height="28" class="absolute left-2 w-7 h-7 rounded-full border-2 border-emerald-700 shadow transition-all duration-75"></canvas>
+                <canvas id="prog-1" width="28" height="28" class="absolute left-2 w-7 h-7 rounded-full border-2 border-sky-700 shadow transition-all duration-75"></canvas>
+                <canvas id="prog-2" width="28" height="28" class="absolute left-2 w-7 h-7 rounded-full border-2 border-purple-700 shadow transition-all duration-75"></canvas>
+            </div>
+        </div>
+
+        <!-- গেম ক্যানভাস কন্টেইনার -->
+        <div id="canvasContainer" onpointerdown="handleJumpInput()" class="w-full h-[270px] sm:h-[370px] bg-sky-200 rounded-3xl shadow-2xl overflow-hidden border-4 border-white relative cursor-pointer">
+            <canvas id="gameCanvas"></canvas>
+        </div>
+
+        <!-- কন্ট্রোল প্যানেল: নিজের জন্য লাফ + বন্ধুদের ফোনে ফাঁদ মারার বাটন -->
+        <div class="w-full max-w-4xl mt-2.5 px-1 flex flex-col gap-2">
+            <button id="jumpBtn" onpointerdown="handleJumpInput()" class="w-full game-btn bg-gradient-to-r from-emerald-500 via-teal-500 to-sky-600 text-white font-extrabold text-lg sm:text-2xl py-3 sm:py-3.5 rounded-2xl shadow-lg border-b-4 border-teal-800 flex items-center justify-center gap-2 cursor-pointer">
+                <span>⬆️</span> লাফ দিন (JUMP)
+            </button>
+
+            <div class="grid grid-cols-3 gap-2 sm:gap-3">
+                <button id="trap-banana" onpointerdown="sendTrapToOpponents('banana')" class="game-btn relative overflow-hidden bg-amber-400 hover:bg-amber-500 disabled:opacity-60 text-gray-900 font-bold text-xs sm:text-base py-2.5 px-2 rounded-xl shadow border-b-4 border-amber-700 flex flex-col sm:flex-row items-center justify-center gap-1 cursor-pointer">
+                    <span class="text-lg">🍌</span>
+                    <span>কলার খোসা</span>
+                    <div id="cd-bar-banana" class="absolute bottom-0 left-0 h-1.5 bg-red-600 transition-all duration-75" style="width: 0%"></div>
+                </button>
+                <button id="trap-dog" onpointerdown="sendTrapToOpponents('dog')" class="game-btn relative overflow-hidden bg-orange-500 hover:bg-orange-600 disabled:opacity-60 text-white font-bold text-xs sm:text-base py-2.5 px-2 rounded-xl shadow border-b-4 border-orange-800 flex flex-col sm:flex-row items-center justify-center gap-1 cursor-pointer">
+                    <span class="text-lg">🐕</span>
+                    <span>কুকুর</span>
+                    <div id="cd-bar-dog" class="absolute bottom-0 left-0 h-1.5 bg-yellow-300 transition-all duration-75" style="width: 0%"></div>
+                </button>
+                <button id="trap-aunty" onpointerdown="sendTrapToOpponents('aunty')" class="game-btn relative overflow-hidden bg-rose-500 hover:bg-rose-600 disabled:opacity-60 text-white font-bold text-xs sm:text-base py-2.5 px-2 rounded-xl shadow border-b-4 border-rose-800 flex flex-col sm:flex-row items-center justify-center gap-1 cursor-pointer">
+                    <span class="text-lg">👵</span>
+                    <span>রেজাল্ট আন্টি</span>
+                    <div id="cd-bar-aunty" class="absolute bottom-0 left-0 h-1.5 bg-yellow-300 transition-all duration-75" style="width: 0%"></div>
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- ৪. ফলাফল / বিজয়ী পডিয়াম স্ক্রিন -->
+    <div id="resultScreen" class="hidden w-full max-w-2xl bg-white/95 backdrop-blur-md rounded-3xl shadow-2xl p-5 sm:p-7 border-4 border-amber-400 text-center relative overflow-hidden">
+        <div class="text-4xl sm:text-6xl mb-1 animate-float">🏆🍛🍗</div>
+        <h2 id="winnerTitle" class="text-2xl sm:text-4xl font-extrabold text-red-600 mb-2">
+            বিজয়ী!
+        </h2>
+        <p id="funnyVictoryMsg" class="text-gray-700 text-sm sm:text-lg font-semibold bg-amber-100 px-4 py-2 rounded-2xl border border-amber-300 mb-4">
+            অভিনন্দন! সব কাচ্চি বিরিয়ানি একাই সাবাড়!
+        </p>
+
+        <!-- বিজয়ীর বিরিয়ানি খাওয়ার ক্যানভাস -->
+        <div class="w-36 h-36 sm:w-44 sm:h-44 mx-auto bg-gradient-to-b from-amber-100 to-orange-200 rounded-full border-4 border-amber-500 shadow-inner mb-4 overflow-hidden flex items-center justify-center">
+            <canvas id="victoryCanvas" width="220" height="220"></canvas>
+        </div>
+
+        <!-- স্কোরবোর্ড টেবিল -->
+        <div class="bg-gray-50 rounded-2xl p-3.5 mb-5 border border-gray-200 text-left">
+            <h3 class="font-bold text-gray-600 text-xs sm:text-sm uppercase mb-2 border-b pb-1">দৌড়ের ফলাফল:</h3>
+            <div id="leaderboardList" class="space-y-1.5"></div>
+        </div>
+
+        <div class="flex flex-wrap justify-center gap-3">
+            <button onclick="leaveToHome()" class="game-btn bg-gray-200 hover:bg-gray-300 text-gray-800 font-bold py-2.5 px-5 rounded-full shadow border-b-4 border-gray-400 cursor-pointer">
+                🏠 হোমে যান
+            </button>
+            <button id="playAgainBtn" onclick="playAgainHandler()" class="game-btn bg-gradient-to-r from-emerald-500 to-green-600 hover:from-emerald-600 hover:to-green-700 text-white font-bold py-2.5 px-7 rounded-full shadow-lg border-b-4 border-green-800 cursor-pointer text-lg">
+                আবার খেলুন 🔄
+            </button>
+        </div>
+        <p id="guestPlayAgainWait" class="hidden text-xs text-amber-800 font-bold mt-2">
+            হোস্ট আবার শুরু করলে নতুন দৌড় চালু হবে...
+        </p>
+    </div>
+
+    <!-- Firebase SDK (Module Script) -->
+    <script type="module">
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+        import { getAuth, signInAnonymously, signInWithCustomToken } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+        import { getFirestore, doc, setDoc, getDoc, updateDoc, onSnapshot, collection, addDoc } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+
+        // ==========================================
+        // ১. গ্লোবাল ও মাল্টিপ্লেয়ার স্টেট
+        // ==========================================
+        const PIXELS_PER_METER = 5;
+        const RACE_METERS = 2500;
+        const RACE_DISTANCE = RACE_METERS * PIXELS_PER_METER; // 12500 px
+
+        let gameMode = 'SOLO'; // 'SOLO' or 'ONLINE'
+        let roomCode = null;
+        let isHost = false;
+        let myUid = null;
+        let selectedPlayerIndex = 0; // 0, 1, or 2
+        let trackSeed = 12345;
+
+        let gameState = 'HOME'; // HOME, LOBBY, RACING, FINISHED
+        let raceStartTime = 0;
+        let elapsedTime = 0;
+        let animationFrameId = null;
+        let victoryAnimId = null;
+        let isMuted = false;
+
+        // Firebase রেফারেন্স
+        let db = null;
+        let auth = null;
+        let appId = typeof __app_id !== 'undefined' ? __app_id : 'biryani-race-app';
+        let roomUnsubscribe = null;
+        let trapsUnsubscribe = null;
+        let lastSyncTime = 0;
+        let processedTrapIds = new Set();
+
+        // রুমের লাইভ প্লেয়ার স্লট ডাটা
+        let roomSlots = {
+            0: { uid: null, name: 'বন্ধু ১' },
+            1: { uid: null, name: 'বন্ধু ২' },
+            2: { uid: null, name: 'বন্ধু ৩' }
+        };
+
+        // কুলডাউন ট্র্যাকার
+        let trapCooldowns = { banana: 0, dog: 0, aunty: 0 };
+        const TRAP_COOLDOWN_TIME = 3800;
+
+        // ৩ বন্ধুর ছবি ক্রপ কো-অর্ডিনেট
+        const characterConfigs = [
+            {
+                id: 0,
+                defaultName: 'বন্ধু ১',
+                shirtColor: '#1f3a3d',
+                pantsColor: '#1e293b',
+                accentColor: '#10b981',
+                skinTone: '#e0a982',
+                crop: { xPct: 0.25, yPct: 0.17, wPct: 0.14, hPct: 0.18 },
+                faceCanvas: null
+            },
+            {
+                id: 1,
+                defaultName: 'বন্ধু ২',
+                shirtColor: '#1d638c',
+                pantsColor: '#d6c7b2',
+                accentColor: '#0ea5e9',
+                skinTone: '#e8b490',
+                crop: { xPct: 0.47, yPct: 0.27, wPct: 0.16, hPct: 0.20 },
+                faceCanvas: null
+            },
+            {
+                id: 2,
+                defaultName: 'বন্ধু ৩',
+                shirtColor: '#8b5cf6',
+                pantsColor: '#334155',
+                accentColor: '#a855f7',
+                skinTone: '#d99e75',
+                crop: { xPct: 0.74, yPct: 0.35, wPct: 0.20, hPct: 0.23 },
+                faceCanvas: null
+            }
+        ];
+
+        const obstacleTypes = [
+            { type: 'banana', emoji: '🍌', label: 'কলার খোসা', quote: 'আরে পা পিছলে গেল!' },
+            { type: 'dog', emoji: '🐕', label: 'ঘুমন্ত কুকুর', quote: 'ভউ ভউ! ঘুমাতেও দিবি না?!' },
+            { type: 'mud', emoji: '💦', label: 'কাদা পানি', quote: 'ছিঃ! কাদা পানিতে প্যান্ট নষ্ট!' },
+            { type: 'aunty', emoji: '👵', label: 'রেজাল্ট আন্টি', quote: 'বাবা তোমার সিজিপিএ কত?' }
+        ];
+
+        const powerupTypes = [
+            { type: 'borhani', emoji: '🥤', label: 'বোরহানি', quote: 'বোরহানি পাওয়ার! 🚀' },
+            { type: 'legpiece', emoji: '🍗', label: 'চিকেন লেগ', quote: 'চিকেন লেগ বুস্ট! 🔥' },
+            { type: 'chili', emoji: '🌶️', label: 'কাঁচা মরিচ', quote: 'ঝালে রকেট স্পিড! 🔥' }
+        ];
+
+        const funnyCommentaries = [
+            "বিরিয়ানির ঘ্রাণ পাওয়া যাচ্ছে! দৌড়াও!",
+            "পেছনে তাকাস না, কাচ্চির লেগ পিস শেষ হয়ে যাবে!",
+            "আহা! আলু বোখারা আর খাসির মাংসের সুবাস!",
+            "কে জিতবে আজকের মেগা বিরিয়ানি যুদ্ধ?",
+            "বোরহানি ছাড়া বিরিয়ানি জমে না, তাড়াতাড়ি পা চালাও!"
+        ];
+
+        let runners = [];
+        let particles = [];
+        let clouds = [];
+
+        // ==========================================
+        // ২. Firebase ইনিশিয়ালাইজেশন ও অথেনটিকেশন
+        // ==========================================
+        async function initFirebase() {
+            const statusEl = document.getElementById('onlineStatusMsg');
+            try {
+                if (typeof __firebase_config === 'undefined' || !__firebase_config) {
+                    statusEl.textContent = "⚠️ অফলাইন মোডে আছেন (সোলো প্র্যাকটিস খেলতে পারবেন)";
+                    return;
+                }
+                const firebaseConfig = JSON.parse(__firebase_config);
+                const app = initializeApp(firebaseConfig);
+                auth = getAuth(app);
+                db = getFirestore(app);
+
+                if (typeof __initial_auth_token !== 'undefined' && __initial_auth_token) {
+                    await signInWithCustomToken(auth, __initial_auth_token);
+                } else {
+                    await signInAnonymously(auth);
+                }
+
+                myUid = auth.currentUser?.uid || ('user_' + Math.random().toString(36).substring(2, 9));
+                statusEl.textContent = "✅ অনলাইন মাল্টিপ্লেয়ার প্রস্তুত! রুম তৈরি করুন বা কোড দিন।";
+                statusEl.className = "text-xs text-emerald-700 mt-2.5 font-bold";
+            } catch (err) {
+                console.error("Firebase init error:", err);
+                statusEl.textContent = "⚠️ অনলাইন কানেকশন পাওয়া যায়নি, সোলো মোডে খেলুন।";
+            }
+        }
+        initFirebase();
+
+        // টোস্ট মেসেজ দেখানোর ফাংশন
+        let toastTimeout = null;
+        function showToast(msg) {
+            const box = document.getElementById('toastBox');
+            box.textContent = msg;
+            box.classList.remove('hidden');
+            if (toastTimeout) clearTimeout(toastTimeout);
+            toastTimeout = setTimeout(() => {
+                box.classList.add('hidden');
+            }, 3000);
+        }
+
+        // ==========================================
+        // ৩. সিডেড র‍্যান্ডম জেনারেটর (সব ফোনে একই ট্র্যাক)
+        // ==========================================
+        function createSeededRandom(seed) {
+            let s = seed % 2147483647;
+            if (s <= 0) s += 2147483646;
+            return function () {
+                s = (s * 16807) % 2147483647;
+                return (s - 1) / 2147483646;
+            };
+        }
+
+        function generateSharedTrackItems(seed, laneOffset) {
+            const rng = createSeededRandom(seed + laneOffset * 997);
+            const items = [];
+            for (let pos = 550; pos < RACE_DISTANCE - 350; pos += 490 + rng() * 230) {
+                const isPowerup = rng() < 0.34;
+                if (isPowerup) {
+                    const p = powerupTypes[Math.floor(rng() * powerupTypes.length)];
+                    items.push({ x: pos, kind: 'powerup', ...p, collected: false });
+                } else {
+                    const o = obstacleTypes[Math.floor(rng() * obstacleTypes.length)];
+                    items.push({ x: pos, kind: 'obstacle', ...o, collected: false });
+                }
+            }
+            return items;
+        }
+
+        // ==========================================
+        // ৪. অনলাইন রুম তৈরি, জয়েন ও লবি সিঙ্ক
+        // ==========================================
+        function getRoomDocRef(code) {
+            return doc(db, 'artifacts', appId, 'public', 'data', 'biryani_rooms', code);
+        }
+
+        function getTrapsCollectionRef(code) {
+            return collection(db, 'artifacts', appId, 'public', 'data', `biryani_traps_${code}`);
+        }
+
+        window.createMultiplayerRoom = async function () {
+            if (!db || !myUid) {
+                showToast("অনলাইন সার্ভার প্রস্তুত নয়! সোলো প্র্যাকটিস খেলুন।");
+                return;
+            }
+            const btn = document.getElementById('createRoomBtn');
+            btn.disabled = true;
+
+            try {
+                const code = String(Math.floor(1000 + Math.random() * 9000));
+                const seed = Math.floor(Math.random() * 900000) + 10000;
+
+                const initialRoomData = {
+                    roomCode: code,
+                    hostUid: myUid,
+                    status: 'LOBBY',
+                    trackSeed: seed,
+                    raceStartTime: 0,
+                    winnerIndex: -1,
+                    slots: {
+                        0: { uid: myUid, name: 'বন্ধু ১' },
+                        1: { uid: null, name: 'বন্ধু ২' },
+                        2: { uid: null, name: 'বন্ধু ৩' }
+                    },
+                    states: {
+                        0: { x: 100, yOffset: 0, stunTimer: 0, boostTimer: 0, dialogue: '', finished: false, finishTime: 0 },
+                        1: { x: 100, yOffset: 0, stunTimer: 0, boostTimer: 0, dialogue: '', finished: false, finishTime: 0 },
+                        2: { x: 100, yOffset: 0, stunTimer: 0, boostTimer: 0, dialogue: '', finished: false, finishTime: 0 }
+                    }
+                };
+
+                await setDoc(getRoomDocRef(code), initialRoomData);
+
+                gameMode = 'ONLINE';
+                roomCode = code;
+                isHost = true;
+                selectedPlayerIndex = 0;
+                trackSeed = seed;
+
+                enterLobbyUI();
+                subscribeToRoom(code);
+                showToast(`রুম তৈরি হয়েছে! কোড: ${code}`);
+            } catch (err) {
+                console.error(err);
+                showToast("রুম তৈরি করতে সমস্যা হয়েছে!");
+            } finally {
+                btn.disabled = false;
+            }
+        };
+
+        window.joinMultiplayerRoom = async function () {
+            if (!db || !myUid) {
+                showToast("অনলাইন সার্ভার প্রস্তুত নয়!");
+                return;
+            }
+            const input = document.getElementById('joinCodeInput');
+            const code = input.value.trim();
+            if (code.length !== 4) {
+                showToast("দয়া করে ৪ সংখ্যার রুম কোড লিখুন!");
+                return;
+            }
+
+            const btn = document.getElementById('joinRoomBtn');
+            btn.disabled = true;
+
+            try {
+                const snap = await getDoc(getRoomDocRef(code));
+                if (!snap.exists()) {
+                    showToast("এই কোডের কোনো রুম পাওয়া যায়নি!");
+                    btn.disabled = false;
+                    return;
+                }
+
+                const data = snap.data();
+                if (data.status !== 'LOBBY') {
+                    showToast("এই রুমে খেলা ইতিমধ্যে শুরু হয়ে গেছে!");
+                    btn.disabled = false;
+                    return;
+                }
+
+                // খালি স্লট খোঁজা
+                let freeSlot = -1;
+                for (let i = 0; i < 3; i++) {
+                    if (!data.slots[i]?.uid || data.slots[i]?.uid === myUid) {
+                        freeSlot = i;
+                        break;
+                    }
+                }
+
+                if (freeSlot === -1) {
+                    showToast("দুঃখিত, এই রুমে ৩ জন পূর্ণ হয়ে গেছে!");
+                    btn.disabled = false;
+                    return;
+                }
+
+                gameMode = 'ONLINE';
+                roomCode = code;
+                isHost = (data.hostUid === myUid);
+                selectedPlayerIndex = freeSlot;
+                trackSeed = data.trackSeed;
+
+                // নিজের স্লট ক্লেইম করা
+                await updateDoc(getRoomDocRef(code), {
+                    [`slots.${freeSlot}.uid`]: myUid,
+                    [`slots.${freeSlot}.name`]: characterConfigs[freeSlot].defaultName
+                });
+
+                enterLobbyUI();
+                subscribeToRoom(code);
+                showToast(`রুম ${code}-এ জয়েন করেছেন!`);
+            } catch (err) {
+                console.error(err);
+                showToast("রুমে জয়েন করতে সমস্যা হয়েছে!");
+            } finally {
+                btn.disabled = false;
+            }
+        };
+
+        function subscribeToRoom(code) {
+            if (roomUnsubscribe) roomUnsubscribe();
+            if (trapsUnsubscribe) trapsUnsubscribe();
+            processedTrapIds.clear();
+
+            roomUnsubscribe = onSnapshot(getRoomDocRef(code), (snap) => {
+                if (!snap.exists()) return;
+                const data = snap.data();
+
+                roomSlots = data.slots || roomSlots;
+                trackSeed = data.trackSeed || trackSeed;
+                isHost = (data.hostUid === myUid);
+
+                // লবিতে থাকলে কার্ড UI আপডেট করা
+                if (data.status === 'LOBBY') {
+                    if (gameState !== 'LOBBY') {
+                        enterLobbyUI();
+                    }
+                    updateLobbyCardsUI();
+                }
+
+                // হোস্ট খেলা শুরু করলে সবার ফোনে রেস শুরু হবে
+                if (data.status === 'RACING' && gameState !== 'RACING') {
+                    startActualRace(data.trackSeed);
+                }
+
+                // রানিং অবস্থায় অন্য প্লেয়ারদের পজিশন সিঙ্ক করা
+                if (data.status === 'RACING' && gameState === 'RACING' && data.states) {
+                    for (let i = 0; i < 3; i++) {
+                        const r = runners[i];
+                        if (!r) continue;
+                        // নিজের ক্যারেক্টার বাদে অন্যদের পজিশন আপডেট (হোস্ট হলে AI বটও নিজে চালাবে)
+                        const isRemoteHuman = roomSlots[i]?.uid && roomSlots[i].uid !== myUid;
+                        const isRemoteBot = !roomSlots[i]?.uid && !isHost;
+
+                        if ((isRemoteHuman || isRemoteBot) && data.states[i]) {
+                            const st = data.states[i];
+                            r.targetX = st.x;
+                            r.targetYOffset = st.yOffset || 0;
+                            r.stunTimer = st.stunTimer || 0;
+                            r.boostTimer = st.boostTimer || 0;
+                            if (st.dialogue && st.dialogue !== r.lastRemoteDialogue) {
+                                r.lastRemoteDialogue = st.dialogue;
+                                r.speechBubble = st.dialogue;
+                                r.speechTimer = 85;
+                            }
+                            if (st.finished && !r.finished) {
+                                r.finished = true;
+                                r.x = RACE_DISTANCE;
+                                r.finishTime = st.finishTime || elapsedTime;
+                            }
+                        }
+                    }
+
+                    // কেউ ফিনিশ লাইনে পৌঁছালে রেস শেষ চেক
+                    const anyoneFinished = runners.some(r => r.finished);
+                    if (anyoneFinished && gameState === 'RACING') {
+                        finishRace();
+                    }
+                }
+            }, (err) => {
+                console.error("Room snapshot error:", err);
+            });
+
+            // লাইভ ফাঁদ (Traps) লিসেনার
+            trapsUnsubscribe = onSnapshot(getTrapsCollectionRef(code), (snapshot) => {
+                if (gameState !== 'RACING') return;
+                snapshot.docChanges().forEach((change) => {
+                    if (change.type === 'added') {
+                        const trapId = change.doc.id;
+                        if (processedTrapIds.has(trapId)) return;
+                        processedTrapIds.add(trapId);
+
+                        const trap = change.doc.data();
+                        // যদি ফাঁদটি আমার জন্য পাঠানো হয়ে থাকে
+                        if (trap.fromIndex !== selectedPlayerIndex && trap.raceRound === trackSeed) {
+                            const me = runners[selectedPlayerIndex];
+                            const trapInfo = obstacleTypes.find(o => o.type === trap.trapType) || obstacleTypes[0];
+                            if (me && !me.finished) {
+                                me.obstacles.push({
+                                    x: me.x + 125,
+                                    kind: 'obstacle',
+                                    ...trapInfo,
+                                    isSabotage: true,
+                                    senderName: trap.fromName,
+                                    collected: false
+                                });
+                                showToast(`😈 ${trap.fromName} তোমার পথে ${trapInfo.label} মেরেছে!`);
+                                document.getElementById('commentaryText').textContent =
+                                    `⚠️ সাবধান! ${trap.fromName} আপনার সামনে ${trapInfo.label} ফেলেছে! লাফ দিন!`;
+                            }
+                        }
+                    }
+                });
+            }, (err) => {
+                console.error("Traps snapshot error:", err);
+            });
+        }
+
+        function enterLobbyUI() {
+            gameState = 'LOBBY';
+            if (animationFrameId) cancelAnimationFrame(animationFrameId);
+            if (victoryAnimId) cancelAnimationFrame(victoryAnimId);
+
+            document.getElementById('homeScreen').classList.add('hidden');
+            document.getElementById('resultScreen').classList.add('hidden');
+            document.getElementById('gameScreen').classList.add('hidden');
+            document.getElementById('selectionScreen').classList.remove('hidden');
+
+            extractFaces();
+
+            if (gameMode === 'ONLINE') {
+                document.getElementById('roomCodeBanner').classList.remove('hidden');
+                document.getElementById('playerCountBadge').classList.remove('hidden');
+                document.getElementById('displayRoomCode').textContent = roomCode;
+                document.getElementById('lobbyTitle').textContent = "রুম লবি - ক্যারেক্টার বেছে নিন";
+                document.getElementById('lobbySubtitle').textContent = "বাকি বন্ধুদের ৪ সংখ্যার রুম কোডটি দিন, সবাই রেডি হলে খেলা শুরু হবে";
+
+                if (isHost) {
+                    document.getElementById('startRaceBtn').classList.remove('hidden');
+                    document.getElementById('guestWaitMsg').classList.add('hidden');
+                } else {
+                    document.getElementById('startRaceBtn').classList.add('hidden');
+                    document.getElementById('guestWaitMsg').classList.remove('hidden');
+                }
+            } else {
+                document.getElementById('roomCodeBanner').classList.add('hidden');
+                document.getElementById('playerCountBadge').classList.add('hidden');
+                document.getElementById('lobbyTitle').textContent = "সোলো প্র্যাকটিস - ক্যারেক্টার বাছুন";
+                document.getElementById('lobbySubtitle').textContent = "আপনার ক্যারেক্টার সিলেক্ট করুন, বাকি দুজন কম্পিউটার (AI) হয়ে দৌড়াবে";
+                document.getElementById('startRaceBtn').classList.remove('hidden');
+                document.getElementById('guestWaitMsg').classList.add('hidden');
+            }
+
+            updateLobbyCardsUI();
+        }
+
+        function updateLobbyCardsUI() {
+            let connectedCount = 0;
+
+            for (let i = 0; i < 3; i++) {
+                const card = document.getElementById(`card-${i}`);
+                const badge = document.getElementById(`badge-${i}`);
+                const statusEl = document.getElementById(`status-${i}`);
+                const nameInput = document.getElementById(`name-${i}`);
+
+                card.classList.remove('selected', 'taken-by-other');
+                badge.classList.add('hidden');
+
+                if (gameMode === 'SOLO') {
+                    nameInput.disabled = false;
+                    if (i === selectedPlayerIndex) {
+                        card.classList.add('selected');
+                        badge.classList.remove('hidden');
+                        badge.textContent = "আপনি ✓";
+                        statusEl.textContent = "আপনার ক্যারেক্টার";
+                        statusEl.className = "text-xs text-amber-700 mt-1.5 font-bold";
+                    } else {
+                        statusEl.textContent = "🤖 কম্পিউটার (AI)";
+                        statusEl.className = "text-xs text-gray-500 mt-1.5 font-semibold";
+                    }
+                } else {
+                    const slot = roomSlots[i] || { uid: null, name: characterConfigs[i].defaultName };
+                    if (slot.uid) connectedCount++;
+
+                    if (document.activeElement !== nameInput) {
+                        nameInput.value = slot.name || characterConfigs[i].defaultName;
+                    }
+
+                    if (slot.uid === myUid) {
+                        selectedPlayerIndex = i;
+                        card.classList.add('selected');
+                        badge.classList.remove('hidden');
+                        badge.textContent = "আপনি ✓";
+                        nameInput.disabled = false;
+                        statusEl.textContent = "🟢 আপনি সিলেক্ট করেছেন";
+                        statusEl.className = "text-xs text-emerald-700 mt-1.5 font-bold";
+                    } else if (slot.uid) {
+                        card.classList.add('taken-by-other');
+                        nameInput.disabled = true;
+                        statusEl.textContent = `🔒 ${slot.name} নিয়ে নিয়েছে`;
+                        statusEl.className = "text-xs text-red-600 mt-1.5 font-bold";
+                    } else {
+                        nameInput.disabled = true;
+                        statusEl.textContent = "⚪ খালি আছে (ক্লিক করে নিন)";
+                        statusEl.className = "text-xs text-gray-500 mt-1.5 font-semibold";
+                    }
+                }
+            }
+
+            if (gameMode === 'ONLINE') {
+                document.getElementById('readyCountText').textContent = `${connectedCount}/3`;
+            }
+        }
+
+        window.openSoloSelection = function () {
+            gameMode = 'SOLO';
+            roomCode = null;
+            isHost = true;
+            selectedPlayerIndex = 0;
+            trackSeed = Math.floor(Math.random() * 900000) + 10000;
+            enterLobbyUI();
+        };
+
+        window.leaveToHome = function () {
+            if (roomUnsubscribe) roomUnsubscribe();
+            if (trapsUnsubscribe) trapsUnsubscribe();
+            if (animationFrameId) cancelAnimationFrame(animationFrameId);
+            if (victoryAnimId) cancelAnimationFrame(victoryAnimId);
+
+            gameState = 'HOME';
+            document.getElementById('selectionScreen').classList.add('hidden');
+            document.getElementById('gameScreen').classList.add('hidden');
+            document.getElementById('resultScreen').classList.add('hidden');
+            document.getElementById('homeScreen').classList.remove('hidden');
+        };
+
+        window.copyRoomCode = function () {
+            if (!roomCode) return;
+            const tempInput = document.createElement('input');
+            tempInput.value = roomCode;
+            document.body.appendChild(tempInput);
+            tempInput.select();
+            document.execCommand('copy');
+            document.body.removeChild(tempInput);
+            showToast(`রুম কোড ${roomCode} কপি হয়েছে! বন্ধুদের পাঠিয়ে দিন।`);
+            playSound('beep');
+        };
+
+        window.selectCharacter = async function (index) {
+            if (gameMode === 'SOLO') {
+                selectedPlayerIndex = index;
+                updateLobbyCardsUI();
+                playSound('beep');
+                return;
+            }
+
+            // অনলাইন মোডে অন্য কেউ নিয়ে নিলে ক্লিক করা যাবে না
+            const targetSlot = roomSlots[index];
+            if (targetSlot?.uid && targetSlot.uid !== myUid) {
+                showToast("এই ক্যারেক্টারটি আপনার বন্ধু নিয়ে নিয়েছে!");
+                return;
+            }
+
+            if (selectedPlayerIndex === index && targetSlot?.uid === myUid) return;
+
+            try {
+                const oldIndex = selectedPlayerIndex;
+                const myCurrentName = document.getElementById(`name-${oldIndex}`)?.value.trim() || characterConfigs[index].defaultName;
+
+                const updates = {};
+                if (roomSlots[oldIndex]?.uid === myUid) {
+                    updates[`slots.${oldIndex}.uid`] = null;
+                    updates[`slots.${oldIndex}.name`] = characterConfigs[oldIndex].defaultName;
+                }
+                updates[`slots.${index}.uid`] = myUid;
+                updates[`slots.${index}.name`] = myCurrentName;
+
+                selectedPlayerIndex = index;
+                await updateDoc(getRoomDocRef(roomCode), updates);
+                playSound('beep');
+            } catch (err) {
+                console.error(err);
+            }
+        };
+
+        window.updatePlayerName = async function (index, newName) {
+            const cleanName = newName.trim() || characterConfigs[index].defaultName;
+            if (gameMode === 'ONLINE' && roomCode && roomSlots[index]?.uid === myUid) {
+                try {
+                    await updateDoc(getRoomDocRef(roomCode), {
+                        [`slots.${index}.name`]: cleanName
+                    });
+                } catch (err) {}
+            }
+        };
+
+        window.hostStartRace = async function () {
+            if (gameMode === 'SOLO') {
+                trackSeed = Math.floor(Math.random() * 900000) + 10000;
+                startActualRace(trackSeed);
+                return;
+            }
+
+            if (!isHost || !roomCode) return;
+
+            const btn = document.getElementById('startRaceBtn');
+            btn.disabled = true;
+
+            try {
+                const newSeed = Math.floor(Math.random() * 900000) + 10000;
+                await updateDoc(getRoomDocRef(roomCode), {
+                    status: 'RACING',
+                    trackSeed: newSeed,
+                    winnerIndex: -1,
+                    states: {
+                        0: { x: 100, yOffset: 0, stunTimer: 0, boostTimer: 0, dialogue: '', finished: false, finishTime: 0 },
+                        1: { x: 100, yOffset: 0, stunTimer: 0, boostTimer: 0, dialogue: '', finished: false, finishTime: 0 },
+                        2: { x: 100, yOffset: 0, stunTimer: 0, boostTimer: 0, dialogue: '', finished: false, finishTime: 0 }
+                    }
+                });
+            } catch (err) {
+                console.error(err);
+                showToast("খেলা শুরু করতে সমস্যা হয়েছে!");
+            } finally {
+                btn.disabled = false;
+            }
+        };
+
+        // ==========================================
+        // ৫. সাউন্ড ইফেক্ট ও ফেস ক্রপিং
+        // ==========================================
+        const AudioCtx = window.AudioContext || window.webkitAudioContext;
+        let audioCtx = null;
+
+        function initAudio() {
+            try {
+                if (!audioCtx && AudioCtx) audioCtx = new AudioCtx();
+                if (audioCtx && audioCtx.state === 'suspended') audioCtx.resume();
+            } catch (e) {}
+        }
+
+        window.toggleMute = function () {
+            isMuted = !isMuted;
+            document.getElementById('muteBtn').textContent = isMuted ? '🔇' : '🔊';
+        };
+
+        function playSound(type) {
+            if (isMuted) return;
+            try {
+                initAudio();
+                if (!audioCtx) return;
+                const now = audioCtx.currentTime;
+                const osc = audioCtx.createOscillator();
+                const gain = audioCtx.createGain();
+                osc.connect(gain);
+                gain.connect(audioCtx.destination);
+
+                if (type === 'jump') {
+                    osc.type = 'sine';
+                    osc.frequency.setValueAtTime(240, now);
+                    osc.frequency.exponentialRampToValueAtTime(580, now + 0.16);
+                    gain.gain.setValueAtTime(0.18, now);
+                    gain.gain.exponentialRampToValueAtTime(0.01, now + 0.16);
+                    osc.start(now);
+                    osc.stop(now + 0.16);
+                } else if (type === 'crash') {
+                    osc.type = 'sawtooth';
+                    osc.frequency.setValueAtTime(170, now);
+                    osc.frequency.linearRampToValueAtTime(55, now + 0.28);
+                    gain.gain.setValueAtTime(0.22, now);
+                    gain.gain.exponentialRampToValueAtTime(0.01, now + 0.28);
+                    osc.start(now);
+                    osc.stop(now + 0.28);
+                } else if (type === 'powerup') {
+                    osc.type = 'sine';
+                    osc.frequency.setValueAtTime(440, now);
+                    osc.frequency.setValueAtTime(660, now + 0.1);
+                    gain.gain.setValueAtTime(0.18, now);
+                    gain.gain.exponentialRampToValueAtTime(0.01, now + 0.24);
+                    osc.start(now);
+                    osc.stop(now + 0.24);
+                } else if (type === 'beep') {
+                    osc.type = 'sine';
+                    osc.frequency.setValueAtTime(520, now);
+                    gain.gain.setValueAtTime(0.14, now);
+                    gain.gain.exponentialRampToValueAtTime(0.01, now + 0.12);
+                    osc.start(now);
+                    osc.stop(now + 0.12);
+                } else if (type === 'win') {
+                    const notes = [523.25, 659.25, 783.99, 1046.50];
+                    notes.forEach((freq, idx) => {
+                        const o = audioCtx.createOscillator();
+                        const g = audioCtx.createGain();
+                        o.type = 'triangle';
+                        o.connect(g);
+                        g.connect(audioCtx.destination);
+                        o.frequency.setValueAtTime(freq, now + idx * 0.11);
+                        g.gain.setValueAtTime(0.2, now + idx * 0.11);
+                        g.gain.exponentialRampToValueAtTime(0.01, now + idx * 0.11 + 0.3);
+                        o.start(now + idx * 0.11);
+                        o.stop(now + idx * 0.11 + 0.3);
+                    });
+                }
+            } catch (e) {}
+        }
+
+        function drawCartoonFallbackHead(ctx, cfg) {
+            ctx.fillStyle = cfg.skinTone;
+            ctx.fillRect(0, 0, 140, 140);
+
+            ctx.fillStyle = '#111827';
+            ctx.beginPath();
+            ctx.arc(70, 48, 52, Math.PI, Math.PI * 2);
+            ctx.fill();
+
+            ctx.fillStyle = '#111827';
+            ctx.beginPath();
+            ctx.arc(48, 66, 7, 0, Math.PI * 2);
+            ctx.arc(92, 66, 7, 0, Math.PI * 2);
+            ctx.fill();
+
+            ctx.strokeStyle = '#111827';
+            ctx.lineWidth = 5;
+            ctx.lineCap = 'round';
+            ctx.beginPath();
+            ctx.arc(70, 86, 22, 0.12 * Math.PI, 0.88 * Math.PI);
+            ctx.stroke();
+        }
+
+        function extractFaces() {
+            const img = document.getElementById('sourcePhoto');
+            const isLoaded = img && img.complete && img.naturalWidth > 0;
+
+            characterConfigs.forEach((cfg, index) => {
+                const offCanvas = document.createElement('canvas');
+                offCanvas.width = 140;
+                offCanvas.height = 140;
+                const oCtx = offCanvas.getContext('2d');
+
+                oCtx.save();
+                oCtx.beginPath();
+                oCtx.arc(70, 70, 65, 0, Math.PI * 2);
+                oCtx.closePath();
+                oCtx.clip();
+
+                drawCartoonFallbackHead(oCtx, cfg);
+
+                if (isLoaded) {
+                    try {
+                        const sx = img.naturalWidth * cfg.crop.xPct;
+                        const sy = img.naturalHeight * cfg.crop.yPct;
+                        const sw = img.naturalWidth * cfg.crop.wPct;
+                        const sh = img.naturalHeight * cfg.crop.hPct;
+                        oCtx.drawImage(img, sx, sy, sw, sh, 0, 0, 140, 140);
+                    } catch (err) {}
+                }
+                oCtx.restore();
+
+                oCtx.beginPath();
+                oCtx.arc(70, 70, 65, 0, Math.PI * 2);
+                oCtx.lineWidth = 7;
+                oCtx.strokeStyle = cfg.accentColor;
+                oCtx.stroke();
+
+                cfg.faceCanvas = offCanvas;
+
+                const prevCanvas = document.getElementById(`preview-${index}`);
+                if (prevCanvas) {
+                    const pCtx = prevCanvas.getContext('2d');
+                    pCtx.clearRect(0, 0, 120, 120);
+                    pCtx.drawImage(offCanvas, 0, 0, 120, 120);
+                }
+
+                const progCanvas = document.getElementById(`prog-${index}`);
+                if (progCanvas) {
+                    const prCtx = progCanvas.getContext('2d');
+                    prCtx.clearRect(0, 0, 28, 28);
+                    prCtx.drawImage(offCanvas, 0, 0, 28, 28);
+                }
+            });
+        }
+
+        extractFaces();
+        const sourceImgEl = document.getElementById('sourcePhoto');
+        if (sourceImgEl) {
+            sourceImgEl.addEventListener('load', extractFaces);
+            sourceImgEl.addEventListener('error', extractFaces);
+        }
+
+        // ==========================================
+        // ৬. রেস শুরু, কন্ট্রোল ও রিয়েল-টাইম সিঙ্ক
+        // ==========================================
+        function startActualRace(seed) {
+            initAudio();
+            extractFaces();
+
+            if (animationFrameId) cancelAnimationFrame(animationFrameId);
+            if (victoryAnimId) cancelAnimationFrame(victoryAnimId);
+
+            document.getElementById('homeScreen').classList.add('hidden');
+            document.getElementById('selectionScreen').classList.add('hidden');
+            document.getElementById('resultScreen').classList.add('hidden');
+            document.getElementById('gameScreen').classList.remove('hidden');
+
+            resizeCanvas();
+
+            trapCooldowns = { banana: 0, dog: 0, aunty: 0 };
+            updateTrapButtonsUI();
+
+            runners = characterConfigs.map((cfg, idx) => {
+                let runnerName = cfg.defaultName;
+                let isAI = false;
+
+                if (gameMode === 'SOLO') {
+                    const inp = document.getElementById(`name-${idx}`);
+                    runnerName = (inp && inp.value.trim()) || cfg.defaultName;
+                    isAI = (idx !== selectedPlayerIndex);
+                } else {
+                    const slot = roomSlots[idx];
+                    if (slot && slot.uid) {
+                        runnerName = slot.name || cfg.defaultName;
+                        isAI = false;
+                    } else {
+                        runnerName = `${cfg.defaultName} (AI)`;
+                        isAI = true;
+                    }
+                }
+
+                const baseSpeed = 3.65 + (idx === selectedPlayerIndex ? 0.08 : 0.15);
+
+                return {
+                    id: idx,
+                    name: runnerName,
+                    isPlayer: idx === selectedPlayerIndex,
+                    isAI: isAI,
+                    lane: idx,
+                    x: 100,
+                    targetX: 100,
+                    yOffset: 0,
+                    targetYOffset: 0,
+                    vy: 0,
+                    isJumping: false,
+                    speed: baseSpeed,
+                    autoCruisingSpeed: baseSpeed,
+                    animPhase: idx * 1.2,
+                    stunTimer: 0,
+                    boostTimer: 0,
+                    speechBubble: '',
+                    speechTimer: 0,
+                    lastRemoteDialogue: '',
+                    finished: false,
+                    finishTime: 0,
+                    obstacles: generateSharedTrackItems(seed, idx)
+                };
+            });
+
+            clouds = [
+                { x: 100, y: 40, scale: 1.0 },
+                { x: 380, y: 28, scale: 0.8 },
+                { x: 680, y: 48, scale: 1.15 },
+                { x: 960, y: 34, scale: 0.9 }
+            ];
+            particles = [];
+
+            gameState = 'RACING';
+            raceStartTime = performance.now();
+            elapsedTime = 0;
+            lastSyncTime = 0;
+
+            const me = runners[selectedPlayerIndex];
+            document.getElementById('commentaryText').textContent =
+                `দৌড় শুরু! ${me.name} কাচ্চি বিরিয়ানির দিকে ছুটছে!`;
+
+            playSound('powerup');
+            gameLoop();
+        }
+
+        window.addEventListener('keydown', (e) => {
+            if (gameState !== 'RACING') return;
+            if (e.code === 'Space' || e.code === 'ArrowUp' || e.code === 'KeyW') {
+                e.preventDefault();
+                handleJumpInput();
+            } else if (e.code === 'Digit1') {
+                sendTrapToOpponents('banana');
+            } else if (e.code === 'Digit2') {
+                sendTrapToOpponents('dog');
+            } else if (e.code === 'Digit3') {
+                sendTrapToOpponents('aunty');
+            }
+        });
+
+        window.handleJumpInput = function () {
+            if (gameState !== 'RACING') return;
+            const me = runners[selectedPlayerIndex];
+            if (!me || me.finished || me.isJumping || me.stunTimer > 0) return;
+
+            me.isJumping = true;
+            me.vy = -11.2;
+            playSound('jump');
+            spawnDust(me.x, getLaneY(me.lane));
+        };
+
+        window.sendTrapToOpponents = async function (trapType) {
+            if (gameState !== 'RACING') return;
+            const now = performance.now();
+            if (now < trapCooldowns[trapType]) return;
+
+            const trapInfo = obstacleTypes.find(o => o.type === trapType) || obstacleTypes[0];
+            trapCooldowns[trapType] = now + TRAP_COOLDOWN_TIME;
+            updateTrapButtonsUI();
+            playSound('powerup');
+
+            const me = runners[selectedPlayerIndex];
+            document.getElementById('commentaryText').textContent =
+                `😈 ${me.name} বন্ধুদের পথে "${trapInfo.label}" পাঠিয়ে দিয়েছে!`;
+
+            // লোকাল বট বা সোলো অপোনেন্টদের পথে সরাসরি ফাঁদ যোগ
+            runners.forEach(r => {
+                if (!r.isPlayer && !r.finished && (gameMode === 'SOLO' || r.isAI)) {
+                    r.obstacles.push({
+                        x: r.x + 115 + Math.random() * 20,
+                        kind: 'obstacle',
+                        ...trapInfo,
+                        isSabotage: true,
+                        collected: false
+                    });
+                }
+            });
+
+            // অনলাইন মোডে অন্য প্লেয়ারদের ফোনে লাইভ ফাঁদ পাঠানো
+            if (gameMode === 'ONLINE' && db && roomCode) {
+                try {
+                    await addDoc(getTrapsCollectionRef(roomCode), {
+                        fromIndex: selectedPlayerIndex,
+                        fromName: me.name,
+                        trapType: trapType,
+                        raceRound: trackSeed,
+                        createdAt: Date.now()
+                    });
+                } catch (err) {
+                    console.error("Trap send error:", err);
+                }
+            }
+        };
+
+        function updateTrapButtonsUI() {
+            const now = performance.now();
+            ['banana', 'dog', 'aunty'].forEach(type => {
+                const btn = document.getElementById(`trap-${type}`);
+                const cdBar = document.getElementById(`cd-bar-${type}`);
+                if (!btn || !cdBar) return;
+
+                const remaining = trapCooldowns[type] - now;
+                if (remaining > 0) {
+                    btn.disabled = true;
+                    const pct = Math.min(100, (remaining / TRAP_COOLDOWN_TIME) * 100);
+                    cdBar.style.width = pct + '%';
+                } else {
+                    btn.disabled = false;
+                    cdBar.style.width = '0%';
+                }
+            });
+        }
+
+        function spawnDust(x, y) {
+            for (let i = 0; i < 3; i++) {
+                particles.push({
+                    x: x - 14,
+                    y: y + 10 + (Math.random() * 8 - 4),
+                    vx: -1.2 - Math.random() * 1.8,
+                    vy: -Math.random() * 1.4,
+                    life: 1.0
+                });
+            }
+        }
+
+        // নিজের স্টেট Firebase-এ পাঠানো (~১২ বার/সেকেন্ড)
+        async function syncMyStateToFirebase(force = false) {
+            if (gameMode !== 'ONLINE' || !db || !roomCode) return;
+            const now = performance.now();
+            if (!force && now - lastSyncTime < 85) return;
+            lastSyncTime = now;
+
+            const me = runners[selectedPlayerIndex];
+            if (!me) return;
+
+            const updates = {
+                [`states.${selectedPlayerIndex}`]: {
+                    x: Math.round(me.x),
+                    yOffset: Math.round(me.yOffset),
+                    stunTimer: me.stunTimer,
+                    boostTimer: me.boostTimer,
+                    dialogue: me.speechTimer > 0 ? me.speechBubble : '',
+                    finished: me.finished,
+                    finishTime: me.finishTime
+                }
+            };
+
+            // হোস্ট হলে খালি থাকা AI স্লটের ডাটাও সিঙ্ক করবে
+            if (isHost) {
+                runners.forEach((r, idx) => {
+                    if (r.isAI) {
+                        updates[`states.${idx}`] = {
+                            x: Math.round(r.x),
+                            yOffset: Math.round(r.yOffset),
+                            stunTimer: r.stunTimer,
+                            boostTimer: r.boostTimer,
+                            dialogue: r.speechTimer > 0 ? r.speechBubble : '',
+                            finished: r.finished,
+                            finishTime: r.finishTime
+                        };
+                    }
+                });
+            }
+
+            try {
+                await updateDoc(getRoomDocRef(roomCode), updates);
+            } catch (err) {}
+        }
+
+        // ==========================================
+        // ৭. গেম আপডেট লুপ (ফিজিক্স, AI ও ইন্টারপোলেশন)
+        // ==========================================
+        function updateGame() {
+            if (gameState !== 'RACING') return;
+
+            elapsedTime = (performance.now() - raceStartTime) / 1000;
+            document.getElementById('timerDisplay').textContent = elapsedTime.toFixed(1) + 's';
+            updateTrapButtonsUI();
+
+            const me = runners[selectedPlayerIndex];
+            if (me) {
+                const currentMeters = Math.min(RACE_METERS, Math.floor(me.x / PIXELS_PER_METER));
+                document.getElementById('distanceDisplay').textContent = `${currentMeters} / ${RACE_METERS}m`;
+            }
+
+            if (Math.floor(elapsedTime * 10) % 70 === 0 && Math.random() < 0.15) {
+                const randomMsg = funnyCommentaries[Math.floor(Math.random() * funnyCommentaries.length)];
+                document.getElementById('commentaryText').textContent = randomMsg;
+            }
+
+            clouds.forEach(c => {
+                c.x -= 0.35;
+                if (c.x < -120) c.x = canvas.width + 100;
+            });
+
+            for (let i = particles.length - 1; i >= 0; i--) {
+                const p = particles[i];
+                p.x += p.vx;
+                p.y += p.vy;
+                p.life -= 0.04;
+                if (p.life <= 0) particles.splice(i, 1);
+            }
+
+            runners.forEach((r) => {
+                if (r.speechTimer > 0) r.speechTimer--;
+
+                const isLocallyControlled = r.isPlayer || (r.isAI && (gameMode === 'SOLO' || isHost));
+
+                if (isLocallyControlled) {
+                    if (r.stunTimer > 0) {
+                        r.stunTimer--;
+                        r.speed *= 0.85;
+                    }
+                    if (r.boostTimer > 0) {
+                        r.boostTimer--;
+                    }
+
+                    if (!r.finished) {
+                        if (r.stunTimer <= 0) {
+                            const wave = Math.sin(elapsedTime * 1.6 + r.id * 2) * 0.25;
+                            const targetSpeed = r.boostTimer > 0 ? 6.5 : (r.autoCruisingSpeed + wave);
+                            r.speed += (targetSpeed - r.speed) * 0.1;
+
+                            if (Math.random() < 0.12 && !r.isJumping) {
+                                spawnDust(r.x, getLaneY(r.lane));
+                            }
+
+                            // AI বটের স্বয়ংক্রিয় লাফ
+                            if (r.isAI) {
+                                const upcomingObs = r.obstacles.find(it => !it.collected && it.kind === 'obstacle' && it.x > r.x && it.x - r.x < 85);
+                                if (upcomingObs && !r.isJumping) {
+                                    const dodgeChance = upcomingObs.isSabotage ? 0.15 : 0.62;
+                                    if (Math.random() < dodgeChance * 0.14) {
+                                        r.isJumping = true;
+                                        r.vy = -10.8;
+                                    }
+                                }
+                            }
+                        }
+
+                        if (r.isJumping) {
+                            r.yOffset += r.vy;
+                            r.vy += 0.48;
+                            if (r.yOffset >= 0) {
+                                r.yOffset = 0;
+                                r.vy = 0;
+                                r.isJumping = false;
+                            }
+                        }
+
+                        r.x += r.speed;
+                        r.animPhase += r.speed * 0.085;
+
+                        // বাধা ও পাওয়ার-আপ কলিশন চেক
+                        r.obstacles.forEach(item => {
+                            if (!item.collected && Math.abs(r.x - item.x) < 30) {
+                                if (item.kind === 'powerup') {
+                                    item.collected = true;
+                                    r.boostTimer = 115;
+                                    r.speed += 2.1;
+                                    r.speechBubble = item.quote;
+                                    r.speechTimer = 90;
+                                    if (r.isPlayer) {
+                                        playSound('powerup');
+                                        document.getElementById('commentaryText').textContent = `${r.name}: "${item.quote}"`;
+                                    }
+                                } else if (item.kind === 'obstacle' && r.yOffset > -26) {
+                                    item.collected = true;
+                                    r.stunTimer = 55;
+                                    r.speed = 0.35;
+                                    r.speechBubble = item.quote;
+                                    r.speechTimer = 95;
+                                    if (r.isPlayer) {
+                                        playSound('crash');
+                                        document.getElementById('commentaryText').textContent = `${r.name} বিপদে: "${item.quote}"`;
+                                    } else if (item.isSabotage) {
+                                        playSound('crash');
+                                        document.getElementById('commentaryText').textContent = `😂 হাহা! ${r.name} আপনার ফাঁদে পড়ে চিৎপটাং!`;
+                                    }
+                                }
+                            }
+                        });
+
+                        // ফিনিশ লাইন চেক
+                        if (r.x >= RACE_DISTANCE) {
+                            r.x = RACE_DISTANCE;
+                            r.finished = true;
+                            r.finishTime = elapsedTime;
+                            syncMyStateToFirebase(true);
+                            if (gameState === 'RACING') {
+                                finishRace();
+                            }
+                        }
+                    }
+                } else {
+                    // রিমোট প্লেয়ারের পজিশন স্মুথলি ইন্টারপোলেট করা
+                    const prevX = r.x;
+                    r.x += (r.targetX - r.x) * 0.25;
+                    r.yOffset += (r.targetYOffset - r.yOffset) * 0.3;
+                    const deltaX = Math.max(0, r.x - prevX);
+                    r.speed = deltaX > 0.1 ? deltaX : 3.5;
+                    r.animPhase += r.speed * 0.085;
+                }
+
+                // প্রোগ্রেস বার মার্কার আপডেট
+                const pct = Math.min(91, Math.max(2, (r.x / RACE_DISTANCE) * 89));
+                const progEl = document.getElementById(`prog-${r.id}`);
+                if (progEl) progEl.style.left = pct + '%';
+            });
+
+            syncMyStateToFirebase(false);
+        }
+
+        // ==========================================
+        // ৮. ক্যানভাস রেন্ডারিং
+        // ==========================================
+        const canvas = document.getElementById('gameCanvas');
+        const ctx = canvas.getContext('2d');
+
+        function resizeCanvas() {
+            const container = document.getElementById('canvasContainer');
+            if (!container) return;
+            canvas.width = container.clientWidth || 800;
+            canvas.height = container.clientHeight || 340;
+        }
+        window.addEventListener('resize', resizeCanvas);
+
+        function getLaneY(laneIndex) {
+            const skyHeight = canvas.height * 0.34;
+            const trackHeight = canvas.height - skyHeight;
+            const laneH = trackHeight / 3;
+            return skyHeight + laneH * laneIndex + laneH * 0.65;
+        }
+
+        function drawGame() {
+            const W = canvas.width;
+            const H = canvas.height;
+            ctx.clearRect(0, 0, W, H);
+
+            const me = runners[selectedPlayerIndex] || runners[0];
+            const cameraX = me ? Math.max(0, Math.min(me.x - W * 0.25, RACE_DISTANCE - W + 160)) : 0;
+
+            // আকাশ ও সূর্য
+            const skyGrad = ctx.createLinearGradient(0, 0, 0, H * 0.35);
+            skyGrad.addColorStop(0, '#38bdf8');
+            skyGrad.addColorStop(1, '#bae6fd');
+            ctx.fillStyle = skyGrad;
+            ctx.fillRect(0, 0, W, H * 0.35);
+
+            ctx.fillStyle = '#FACC15';
+            ctx.beginPath();
+            ctx.arc(W - 65, 45, 26, 0, Math.PI * 2);
+            ctx.fill();
+
+            // মেঘ
+            ctx.fillStyle = 'rgba(255, 255, 255, 0.85)';
+            clouds.forEach(c => {
+                ctx.beginPath();
+                ctx.arc(c.x, c.y, 18 * c.scale, 0, Math.PI * 2);
+                ctx.arc(c.x + 16 * c.scale, c.y - 5 * c.scale, 22 * c.scale, 0, Math.PI * 2);
+                ctx.arc(c.x + 34 * c.scale, c.y, 16 * c.scale, 0, Math.PI * 2);
+                ctx.fill();
+            });
+
+            // দূরের গাছপালা
+            const treeSpacing = 140;
+            const firstTree = Math.floor((cameraX * 0.4) / treeSpacing) * treeSpacing;
+            for (let tx = firstTree; tx < cameraX * 0.4 + W + 150; tx += treeSpacing) {
+                const screenTx = tx - cameraX * 0.4;
+                const groundY = H * 0.34;
+                ctx.fillStyle = '#78350f';
+                ctx.fillRect(screenTx - 5, groundY - 24, 10, 24);
+                ctx.fillStyle = '#16a34a';
+                ctx.beginPath();
+                ctx.arc(screenTx, groundY - 34, 21, 0, Math.PI * 2);
+                ctx.fill();
+            }
+
+            // ৩টি লেন
+            const skyH = H * 0.34;
+            const trackH = H - skyH;
+            const laneH = trackH / 3;
+            const laneColors = ['#fef3c7', '#fde68a', '#fcd34d'];
+
+            for (let i = 0; i < 3; i++) {
+                ctx.fillStyle = laneColors[i];
+                ctx.fillRect(0, skyH + i * laneH, W, laneH);
+
+                ctx.strokeStyle = '#d97706';
+                ctx.lineWidth = 2;
+                ctx.setLineDash([15, 12]);
+                ctx.beginPath();
+                ctx.moveTo(0, skyH + i * laneH);
+                ctx.lineTo(W, skyH + i * laneH);
+                ctx.stroke();
+                ctx.setLineDash([]);
+            }
+
+            // ৫০০ মিটার পরপর মাইলফলক
+            ctx.fillStyle = '#b45309';
+            ctx.font = 'bold 13px Hind Siliguri, sans-serif';
+            ctx.textAlign = 'left';
+            for (let m = 500; m < RACE_METERS; m += 500) {
+                const sx = (m * PIXELS_PER_METER) - cameraX;
+                if (sx > -80 && sx < W + 80) {
+                    ctx.fillRect(sx, skyH, 3, trackH);
+                    ctx.fillText(`🚩 ${m}m`, sx + 8, skyH + 18);
+                }
+            }
+
+            // ফিনিশ লাইন ও কাচ্চি বিরিয়ানির হাঁড়ি
+            const finishScreenX = RACE_DISTANCE - cameraX;
+            if (finishScreenX < W + 160) {
+                const sqSize = 14;
+                for (let row = 0; row < trackH / sqSize; row++) {
+                    for (let col = 0; col < 2; col++) {
+                        ctx.fillStyle = (row + col) % 2 === 0 ? '#111827' : '#ffffff';
+                        ctx.fillRect(finishScreenX + col * sqSize, skyH + row * sqSize, sqSize, sqSize);
+                    }
+                }
+
+                const potX = finishScreenX + 75;
+                const potY = skyH + trackH * 0.5;
+
+                ctx.fillStyle = 'rgba(245, 158, 11, 0.35)';
+                ctx.beginPath();
+                ctx.arc(potX, potY, 62, 0, Math.PI * 2);
+                ctx.fill();
+
+                ctx.font = '60px serif';
+                ctx.textAlign = 'center';
+                ctx.fillText('🍛', potX, potY + 14);
+                ctx.font = '30px serif';
+                ctx.fillText('🍗', potX - 24, potY - 20);
+                ctx.fillText('🥚', potX + 26, potY - 16);
+
+                ctx.fillStyle = '#dc2626';
+                ctx.fillRect(potX - 55, potY + 26, 110, 22);
+                ctx.fillStyle = '#ffffff';
+                ctx.font = 'bold 12px Hind Siliguri, sans-serif';
+                ctx.fillText('শাহী কাচ্চি বিরিয়ানি', potX, potY + 41);
+            }
+
+            // বাধা ও পাওয়ার-আপ আঁকা
+            runners.forEach(r => {
+                const laneY = getLaneY(r.lane);
+                r.obstacles.forEach(item => {
+                    if (item.collected) return;
+                    const sx = item.x - cameraX;
+                    if (sx > -50 && sx < W + 50) {
+                        ctx.fillStyle = 'rgba(0,0,0,0.2)';
+                        ctx.beginPath();
+                        ctx.ellipse(sx, laneY + 12, 15, 6, 0, 0, Math.PI * 2);
+                        ctx.fill();
+
+                        if (item.kind === 'powerup') {
+                            ctx.fillStyle = 'rgba(250, 204, 21, 0.65)';
+                            ctx.beginPath();
+                            ctx.arc(sx, laneY - 6, 19, 0, Math.PI * 2);
+                            ctx.fill();
+                        }
+
+                        ctx.font = '28px serif';
+                        ctx.textAlign = 'center';
+                        ctx.fillText(item.emoji, sx, laneY + 4);
+                    }
+                });
+            });
+
+            // ধুলো পার্টিকেল
+            particles.forEach(p => {
+                ctx.fillStyle = `rgba(217, 119, 6, ${p.life})`;
+                ctx.beginPath();
+                ctx.arc(p.x - cameraX, p.y, 4.5 * p.life, 0, Math.PI * 2);
+                ctx.fill();
+            });
+
+            // ৩ বন্ধুকে আঁকা
+            runners.forEach(r => {
+                const sx = r.x - cameraX;
+                const baseY = getLaneY(r.lane);
+                const drawY = baseY + r.yOffset;
+                const cfg = characterConfigs[r.id];
+
+                const shadowScale = Math.max(0.4, 1 + r.yOffset / 120);
+                ctx.fillStyle = 'rgba(0,0,0,0.25)';
+                ctx.beginPath();
+                ctx.ellipse(sx, baseY + 14, 19 * shadowScale, 6.5 * shadowScale, 0, 0, Math.PI * 2);
+                ctx.fill();
+
+                ctx.save();
+                ctx.translate(sx, drawY);
+
+                if (r.stunTimer > 0) {
+                    ctx.rotate(Math.sin(r.stunTimer * 0.8) * 0.35);
+                } else {
+                    ctx.rotate(Math.min(0.22, r.speed * 0.025));
+                }
+
+                const legSwing = Math.sin(r.animPhase) * (r.speed > 0.3 ? 15 : 2);
+                const armSwing = -legSwing;
+
+                // পা
+                ctx.lineWidth = 7;
+                ctx.lineCap = 'round';
+                ctx.strokeStyle = cfg.pantsColor;
+                ctx.beginPath();
+                ctx.moveTo(0, -14);
+                ctx.lineTo(-legSwing, 10);
+                ctx.stroke();
+
+                ctx.beginPath();
+                ctx.moveTo(0, -14);
+                ctx.lineTo(legSwing, 10);
+                ctx.stroke();
+
+                // পেছনের হাত
+                ctx.lineWidth = 6;
+                ctx.strokeStyle = cfg.skinTone;
+                ctx.beginPath();
+                ctx.moveTo(0, -34);
+                ctx.lineTo(-armSwing, -16);
+                ctx.stroke();
+
+                // শরীর
+                ctx.fillStyle = cfg.shirtColor;
+                ctx.beginPath();
+                ctx.roundRect(-11, -40, 22, 28, 8);
+                ctx.fill();
+
+                // সামনের হাত
+                ctx.beginPath();
+                ctx.moveTo(0, -34);
+                ctx.lineTo(armSwing, -16);
+                ctx.stroke();
+
+                if (r.boostTimer > 0) {
+                    ctx.font = '20px serif';
+                    ctx.fillText('🔥', -25, -20);
+                }
+
+                // মাথা (ক্রপ করা ছবি)
+                if (cfg.faceCanvas) {
+                    ctx.drawImage(cfg.faceCanvas, -23, -82, 46, 46);
+                }
+
+                ctx.restore();
+
+                // নামের ট্যাগ
+                ctx.textAlign = 'center';
+                const tagText = r.isPlayer ? `⭐ ${r.name} (আপনি)` : r.name;
+                ctx.font = 'bold 12px Hind Siliguri, sans-serif';
+                const textW = ctx.measureText(tagText).width + 12;
+
+                ctx.fillStyle = r.isPlayer ? '#dc2626' : 'rgba(17, 24, 39, 0.78)';
+                ctx.beginPath();
+                ctx.roundRect(sx - textW / 2, drawY - 103, textW, 18, 6);
+                ctx.fill();
+
+                ctx.fillStyle = '#ffffff';
+                ctx.fillText(tagText, sx, drawY - 90);
+
+                // স্পিচ বাবল
+                if (r.speechTimer > 0 && r.speechBubble) {
+                    ctx.font = 'bold 12px Hind Siliguri, sans-serif';
+                    const bw = ctx.measureText(r.speechBubble).width + 16;
+                    ctx.fillStyle = '#ffffff';
+                    ctx.strokeStyle = '#f59e0b';
+                    ctx.lineWidth = 2;
+                    ctx.beginPath();
+                    ctx.roundRect(sx - bw / 2, drawY - 130, bw, 22, 8);
+                    ctx.fill();
+                    ctx.stroke();
+
+                    ctx.fillStyle = '#111827';
+                    ctx.fillText(r.speechBubble, sx, drawY - 115);
+                }
+            });
+        }
+
+        function gameLoop() {
+            updateGame();
+            drawGame();
+            if (gameState === 'RACING') {
+                animationFrameId = requestAnimationFrame(gameLoop);
+            }
+        }
+
+        // ==========================================
+        // ৯. রেস শেষ ও বিজয়ী পডিয়াম স্ক্রিন
+        // ==========================================
+        function finishRace() {
+            if (gameState === 'FINISHED') return;
+            gameState = 'FINISHED';
+            playSound('win');
+
+            const sorted = [...runners].sort((a, b) => b.x - a.x);
+            const winner = sorted[0];
+
+            setTimeout(() => {
+                document.getElementById('gameScreen').classList.add('hidden');
+                document.getElementById('resultScreen').classList.remove('hidden');
+
+                document.getElementById('winnerTitle').textContent = `🎉 ${winner.name} বিজয়ী! 🎉`;
+
+                const winMessages = [
+                    `অভিনন্দন ${winner.name}! সব কাচ্চি বিরিয়ানি একাই সাবাড়! বাকি দুজন শুধু হাড় চিবোবে আর দীর্ঘশ্বাস ফেলবে!`,
+                    `বাহ! ${winner.name} প্রমাণ করে দিল বিরিয়ানির জন্য সে সব করতে পারে! বাকিদের কপালে আজ শুধু বোরহানি!`,
+                    `কি দৌড়! ${winner.name} সবার আগে কাচ্চির হাঁড়িতে ঝাঁপ দিয়েছে! বাকিরা বিল দেওয়ার জন্য রেডি হও!`
+                ];
+                document.getElementById('funnyVictoryMsg').textContent =
+                    winMessages[Math.floor(Math.random() * winMessages.length)];
+
+                const listEl = document.getElementById('leaderboardList');
+                listEl.innerHTML = '';
+                sorted.forEach((r, idx) => {
+                    const medal = idx === 0 ? '🥇 ১ম (বিরিয়ানি পেল)' : (idx === 1 ? '🥈 ২য় (শুধু আলু পেল)' : '🥉 ৩য় (বিল দেবে)');
+                    const distMeters = Math.min(RACE_METERS, Math.floor(r.x / PIXELS_PER_METER));
+                    const timeStr = r.finished ? `${r.finishTime.toFixed(2)} সেকেন্ড` : `${distMeters}m দৌড়েছে`;
+
+                    const row = document.createElement('div');
+                    row.className = `flex items-center justify-between p-2 rounded-xl ${idx === 0 ? 'bg-amber-100 border border-amber-300 font-bold' : 'bg-white border border-gray-200'}`;
+                    row.innerHTML = `
+                        <div class="flex items-center gap-2 text-sm sm:text-base">
+                            <span>${medal}</span>
+                            <span class="text-gray-900">${r.name} ${r.isPlayer ? '(আপনি)' : ''}</span>
+                        </div>
+                        <span class="text-xs sm:text-sm text-gray-600 font-mono">${timeStr}</span>
+                    `;
+                    listEl.appendChild(row);
+                });
+
+                if (gameMode === 'ONLINE' && !isHost) {
+                    document.getElementById('playAgainBtn').classList.add('hidden');
+                    document.getElementById('guestPlayAgainWait').classList.remove('hidden');
+                } else {
+                    document.getElementById('playAgainBtn').classList.remove('hidden');
+                    document.getElementById('guestPlayAgainWait').classList.add('hidden');
+                }
+
+                startVictoryAnimation(winner);
+            }, 500);
+        }
+
+        window.playAgainHandler = async function () {
+            if (victoryAnimId) cancelAnimationFrame(victoryAnimId);
+
+            if (gameMode === 'SOLO') {
+                enterLobbyUI();
+                return;
+            }
+
+            if (isHost && db && roomCode) {
+                try {
+                    await updateDoc(getRoomDocRef(roomCode), {
+                        status: 'LOBBY',
+                        winnerIndex: -1
+                    });
+                } catch (err) {
+                    console.error(err);
+                }
+            }
+        };
+
+        function startVictoryAnimation(winner) {
+            const vCanvas = document.getElementById('victoryCanvas');
+            const vCtx = vCanvas.getContext('2d');
+            const cfg = characterConfigs[winner.id];
+            let frame = 0;
+
+            function animateVictory() {
+                frame++;
+                vCtx.clearRect(0, 0, 220, 220);
+
+                const colors = ['#ef4444', '#f59e0b', '#10b981', '#3b82f6', '#a855f7'];
+                for (let i = 0; i < 18; i++) {
+                    const cx = (i * 37 + frame * 1.5) % 220;
+                    const cy = (i * 53 + frame * 2.2) % 220;
+                    vCtx.fillStyle = colors[i % colors.length];
+                    vCtx.fillRect(cx, cy, 6, 6);
+                }
+
+                const bounce = Math.abs(Math.sin(frame * 0.12)) * 10;
+
+                vCtx.fillStyle = cfg.shirtColor;
+                vCtx.beginPath();
+                vCtx.roundRect(75, 115 - bounce, 70, 65, 18);
+                vCtx.fill();
+
+                if (cfg.faceCanvas) {
+                    vCtx.drawImage(cfg.faceCanvas, 65, 32 - bounce, 90, 90);
+                }
+
+                const eatAngle = Math.sin(frame * 0.18) * 12;
+                vCtx.font = '38px serif';
+                vCtx.fillText('🍗', 135, 105 - bounce + eatAngle);
+
+                vCtx.font = '68px serif';
+                vCtx.textAlign = 'center';
+                vCtx.fillText('🍛', 110, 195);
+
+                victoryAnimId = requestAnimationFrame(animateVictory);
+            }
+            animateVictory();
+        }
+    </script>
+</body>
+</html>
+```
